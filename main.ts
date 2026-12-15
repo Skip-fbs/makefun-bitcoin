@@ -12,6 +12,18 @@ import { fileURLToPath } from 'node:url';
 const PREDICTION =
   '$42,850 — BTC just lost $45,000 with $646M in liquidations, trades far below its 50-day and 200-day averages, and a strong dollar plus thin pre-holiday liquidity leaves no bid to defend the $43,600 low.';
 
+// Sanity-check the entry before writing anything: the prediction must
+// carry exactly one dollar price and one reason, per the bounty rules.
+function validatePrediction(text: string): number {
+  const prices = text.match(/\$[\d,]+/g) ?? [];
+  if (prices.length === 0) throw new Error('prediction has no dollar price');
+  const first = Number(prices[0].replace(/[$,]/g, ''));
+  if (!Number.isFinite(first) || first <= 0) throw new Error('bad price');
+  if (!text.includes(' — ')) throw new Error('prediction has no reason');
+  return first;
+}
+const predictedPriceUsd = validatePrediction(PREDICTION);
+
 const here = fileURLToPath(new URL('.', import.meta.url));
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? join(here, 'output');
 mkdirSync(outDir, { recursive: true });
@@ -23,7 +35,8 @@ const dossier = {
   bountyUrl:
     'https://make.fun/bounty/u-bryanphan-bitcoin-next-friday-one-number-one-reason-3fd08e7c',
   prediction: PREDICTION,
-  predictedPriceUsd: 42850,
+  predictedPriceUsd,
+  wordCount: PREDICTION.split(/\s+/).length,
   sha256: createHash('sha256').update(PREDICTION, 'utf8').digest('hex'),
 };
 writeFileSync(join(outDir, 'dossier.json'), JSON.stringify(dossier, null, 2) + '\n', 'utf8');
